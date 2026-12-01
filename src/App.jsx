@@ -9,6 +9,7 @@ import Support from './components/Support'
 import Settings from './components/Settings'
 import Help from './components/Help'
 import Join from './components/Join'
+import ProfileEdit, { ACCENTS } from './components/ProfileEdit'
 import { useInstall } from './lib/useInstall'
 import { CITIES } from './lib/cities'
 import { useCity } from './lib/useCity'
@@ -61,7 +62,7 @@ export default function App() {
   const [role, setRole] = useState('citizen')
   const [ready, setReady] = useState(false)
   const [detailId, setDetailId] = useState(parseHash)
-  const [view, setView] = useState(() => (parseHash() ? 'detail' : 'feed')) // 'feed' | 'map' | 'report' | 'auth' | 'detail' | 'profile' | 'support' | 'settings' | 'help' | 'join'
+  const [view, setView] = useState(() => (parseHash() ? 'detail' : 'feed')) // 'feed' | 'map' | 'report' | 'auth' | 'detail' | 'profile' | 'support' | 'settings' | 'help' | 'join' | 'profileEdit'
   const [afterAuth, setAfterAuth] = useState('feed')
   const [refreshKey, setRefreshKey] = useState(0)
   const [themePref, setThemePrefState] = useState(() => {
@@ -75,6 +76,18 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   const theme = themePref === 'auto' ? (systemDark ? 'dark' : 'light') : themePref
   const [settingsSection, setSettingsSection] = useState(null)
+  const [accent, setAccent] = useState(() => {
+    try {
+      const v = localStorage.getItem('bransh-accent')
+      return ACCENTS.some((a) => a.id === v) ? v : 'orange'
+    } catch {
+      return 'orange'
+    }
+  })
+  const [oauthError] = useState(() => {
+    const params = new URLSearchParams(`${window.location.hash.slice(1)}&${window.location.search.slice(1)}`)
+    return params.get('error_description')
+  })
   const contentRef = useRef(null)
   const { city, outside, detecting, choose, locate } = useCity()
   const install = useInstall()
@@ -89,6 +102,21 @@ export default function App() {
       /* stockage indisponible : le choix ne sera simplement pas mémorisé */
     }
   }
+
+  // Couleur d'accent de l'application (choisie dans Profil → Modifier mon profil)
+  const changeAccent = (id) => {
+    setAccent(id)
+    try {
+      localStorage.setItem('bransh-accent', id)
+    } catch {
+      /* ignoré */
+    }
+  }
+
+  useEffect(() => {
+    if (accent === 'orange') document.documentElement.removeAttribute('data-accent')
+    else document.documentElement.setAttribute('data-accent', accent)
+  }, [accent])
 
   const toggleTheme = () => setThemePref(theme === 'dark' ? 'light' : 'dark')
 
@@ -111,6 +139,16 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setReady(true)
+      // Retour après une connexion Google : on va là où la personne voulait aller
+      let intent = null
+      try {
+        intent = sessionStorage.getItem('bransh-after-auth')
+        sessionStorage.removeItem('bransh-after-auth')
+      } catch {
+        /* ignoré */
+      }
+      if (data.session && intent && ['report', 'profile', 'help'].includes(intent)) setView(intent)
+      else if (!data.session && oauthError) setView('auth')
     })
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => data.subscription.unsubscribe()
@@ -124,10 +162,13 @@ export default function App() {
     }
     supabase
       .from('profiles')
-      .select('role')
+      .select('role, accent')
       .eq('id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => setRole(data?.role || 'citizen'))
+      .then(({ data }) => {
+        setRole(data?.role || 'citizen')
+        if (data?.accent && ACCENTS.some((a) => a.id === data.accent)) changeAccent(data.accent)
+      })
   }, [session])
 
   // Liens partageables : /#r-<id> ouvre directement un signalement
@@ -195,6 +236,11 @@ export default function App() {
   const goSettings = (section = null) => {
     setSettingsSection(section)
     setView('settings')
+    clearHash()
+  }
+
+  const goProfileEdit = () => {
+    setView('profileEdit')
     clearHash()
   }
 
@@ -329,7 +375,17 @@ export default function App() {
           )}
 
           {view === 'profile' && session && (
-            <Profile user={session.user} onOpenReport={openReport} onSupport={goSupport} onSettings={goSettings} onLogout={logout} />
+            <Profile user={session.user} onOpenReport={openReport} onSupport={goSupport} onSettings={goSettings} onEdit={goProfileEdit} onLogout={logout} />
+          )}
+
+          {view === 'profileEdit' && session && (
+            <ProfileEdit
+              user={session.user}
+              accent={accent}
+              onAccentChange={changeAccent}
+              onBack={() => setView('profile')}
+              onSaved={() => setView('profile')}
+            />
           )}
 
           {view === 'settings' && (
@@ -383,6 +439,8 @@ export default function App() {
             <AuthForm
               onDone={() => setView(afterAuth)}
               onPrivacy={() => goSettings('privacy')}
+              intent={afterAuth}
+              initialError={oauthError}
               note={
                 afterAuth === 'report'
                   ? 'Connecte-toi pour envoyer un signalement.'
@@ -422,7 +480,7 @@ export default function App() {
             {icons.plus}
             Signaler
           </button>
-          <button className={view === 'profile' || view === 'support' || view === 'settings' ? 'active' : ''} onClick={goProfile}>
+          <button className={['profile', 'support', 'settings', 'profileEdit'].includes(view) ? 'active' : ''} onClick={goProfile}>
             {icons.user}
             Profil
           </button>

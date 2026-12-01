@@ -42,11 +42,6 @@ function Toggle({ checked, onChange, label, hint, disabled }) {
 
 /* ---------------- Gestion du compte ---------------- */
 function AccountSection({ user, role, onBack, onDeleted }) {
-  const [name, setName] = useState('')
-  const [currentName, setCurrentName] = useState('')
-  const [nameMsg, setNameMsg] = useState(null)
-  const [nameBusy, setNameBusy] = useState(false)
-
   const [pwd, setPwd] = useState('')
   const [pwd2, setPwd2] = useState('')
   const [pwdMsg, setPwdMsg] = useState(null)
@@ -55,36 +50,6 @@ function AccountSection({ user, role, onBack, onDeleted }) {
   const [confirm, setConfirm] = useState('')
   const [delBusy, setDelBusy] = useState(false)
   const [delError, setDelError] = useState(null)
-
-  useEffect(() => {
-    supabase
-      .from('profiles')
-      .select('display_name')
-      .eq('id', user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        setName(data?.display_name || '')
-        setCurrentName(data?.display_name || '')
-      })
-  }, [user.id])
-
-  const saveName = async (e) => {
-    e.preventDefault()
-    const clean = name.trim()
-    setNameMsg(null)
-    if (clean.length < 2 || clean.length > 40) {
-      setNameMsg({ type: 'error', text: 'Le nom doit faire entre 2 et 40 caractères.' })
-      return
-    }
-    setNameBusy(true)
-    const { error } = await supabase.from('profiles').update({ display_name: clean }).eq('id', user.id)
-    setNameBusy(false)
-    if (error) setNameMsg({ type: 'error', text: error.message })
-    else {
-      setCurrentName(clean)
-      setNameMsg({ type: 'ok', text: '✓ Nom mis à jour. Il apparaît sur tes signalements.' })
-    }
-  }
 
   const savePassword = async (e) => {
     e.preventDefault()
@@ -124,6 +89,10 @@ function AccountSection({ user, role, onBack, onDeleted }) {
       if (files && files.length > 0) {
         await supabase.storage.from(BUCKET).remove(files.map((f) => `${user.id}/${f.name}`))
       }
+      const { data: avatars } = await supabase.storage.from('avatars').list(user.id, { limit: 100 })
+      if (avatars && avatars.length > 0) {
+        await supabase.storage.from('avatars').remove(avatars.map((f) => `${user.id}/${f.name}`))
+      }
       // 2. Supprime le compte et toutes ses données
       const { error } = await supabase.rpc('delete_my_account')
       if (error) throw error
@@ -143,19 +112,8 @@ function AccountSection({ user, role, onBack, onDeleted }) {
       <div className="card">
         <p className="muted">Adresse e-mail</p>
         <strong>{user.email}</strong>
+        <p className="hint">Ton pseudo, ta photo et ta couleur se modifient dans Profil → Modifier mon profil.</p>
       </div>
-
-      <form className="card" onSubmit={saveName}>
-        <h3 className="flush">Nom affiché</h3>
-        <label>
-          Mon nom
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-        </label>
-        {nameMsg && <p className={nameMsg.type === 'ok' ? 'success' : 'error'}>{nameMsg.text}</p>}
-        <button className="primary" disabled={nameBusy || name.trim() === currentName}>
-          {nameBusy ? '…' : 'Enregistrer le nom'}
-        </button>
-      </form>
 
       <form className="card" onSubmit={savePassword}>
         <h3 className="flush">Mot de passe</h3>

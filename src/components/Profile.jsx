@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { STATUS, timeAgo } from '../lib/format'
+import Avatar from './Avatar'
 
 const ROLES = { citizen: 'Citoyen', verifier: 'Vérificateur', moderator: 'Modérateur', admin: 'Administrateur' }
 const STAFF = ['verifier', 'moderator', 'admin']
-
-function initials(name) {
-  const parts = (name || '?').trim().split(/\s+/)
-  return (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase()
-}
 
 const PinIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -31,7 +27,7 @@ const GearIcon = () => (
   </svg>
 )
 
-export default function Profile({ user, onOpenReport, onSupport, onSettings, onLogout }) {
+export default function Profile({ user, onOpenReport, onSupport, onSettings, onEdit, onLogout }) {
   const [profile, setProfile] = useState(null)
   const [stats, setStats] = useState({ reports: 0, votes: 0 })
   const [queue, setQueue] = useState([])
@@ -42,7 +38,7 @@ export default function Profile({ user, onOpenReport, onSupport, onSettings, onL
     async function load() {
       const { data: p } = await supabase
         .from('profiles')
-        .select('display_name, trust_score, role, created_at')
+        .select('display_name, trust_score, role, created_at, commune, avatar_path')
         .eq('id', user.id)
         .maybeSingle()
       const [r, v] = await Promise.all([
@@ -82,15 +78,16 @@ export default function Profile({ user, onOpenReport, onSupport, onSettings, onL
   return (
     <div>
       <div className="card profile-head">
-        <div className="avatar" aria-hidden="true">
-          {initials(displayName)}
+        <div className="avatar-wrap">
+          <Avatar name={displayName} path={profile?.avatar_path} size={92} />
         </div>
         <h2>{displayName}</h2>
+        {profile?.commune && <p className="muted">📍 {profile.commune}</p>}
         <p className="muted">{user.email}</p>
         <div className="row">
           <span className={role === 'citizen' ? 'badge' : 'badge green'}>{ROLES[role]}</span>
-          <button className="link small" onClick={() => onSettings('account')}>
-            Modifier
+          <button className="link small" onClick={onEdit}>
+            Modifier mon profil
           </button>
         </div>
       </div>

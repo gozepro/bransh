@@ -49,6 +49,13 @@ update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'ton-email@exemple.com');
 ```
 
+## Connexion avec Google (facultatif)
+
+1. Dans la [console Google Cloud](https://console.cloud.google.com), crée un identifiant **OAuth (application Web)**. Ajoute comme *URI de redirection autorisée* : `https://<ton-projet>.supabase.co/auth/v1/callback`.
+2. Dans Supabase → **Authentication → Providers → Google**, active le fournisseur et colle l'identifiant et le secret du client.
+3. Dans Supabase → **Authentication → URL Configuration**, ajoute l'adresse de ton site et `http://localhost:5173` aux URL de redirection autorisées.
+4. Dans `.env` (et dans les variables d'environnement de ton hébergeur), ajoute `VITE_OAUTH_PROVIDERS=google`. Le bouton « Continuer avec Google » apparaît.
+
 ## Structure
 
 ```

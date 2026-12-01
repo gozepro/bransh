@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { STATUS, timeAgo } from '../lib/format'
 import { publicUrl } from '../lib/media'
+import Avatar from './Avatar'
 import { CITY_RADIUS_KM, distanceKm } from '../lib/cities'
 
 function readCache(key) {
@@ -136,7 +137,9 @@ export default function Feed({ refreshKey, onOpen, city }) {
               <span className={`badge ${tone}`}>{label}</span>
             </div>
             <div className="row between meta">
-              <span>{r.author_name}</span>
+              <span className="author">
+                <Avatar name={r.author_name} path={r.author_avatar} size={22} /> {r.author_name}
+              </span>
               <span>
                 ✓ {r.confirmations} · ✕ {r.contestations}
               </span>

@@ -21,8 +21,13 @@ export default function Privacy() {
       <h3>Les données que nous collectons</h3>
       <ul>
         <li>
-          <strong>Ton compte</strong> : adresse e-mail, nom affiché et mot de passe. Le mot de passe est stocké sous
-          forme chiffrée, nous ne pouvons pas le lire.
+          <strong>Ton compte</strong> : adresse e-mail, pseudo et mot de passe. Le mot de passe est stocké sous forme
+          chiffrée, nous ne pouvons pas le lire. Si tu te connectes avec Google, nous recevons ton nom et ton adresse
+          e-mail ; nous n'accédons ni à tes contacts ni au reste de ton compte Google.
+        </li>
+        <li>
+          <strong>Ton profil public</strong> : ton pseudo, ta photo de profil et ton quartier (facultatifs) sont
+          visibles par tous. Ta photo est recadrée, réduite, et ses données cachées sont supprimées.
         </li>
         <li>
           <strong>Tes contributions</strong> : signalements (titre, texte, catégorie, lieu, date), photos et preuves,
